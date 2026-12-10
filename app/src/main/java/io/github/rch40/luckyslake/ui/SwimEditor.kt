@@ -58,19 +58,20 @@ fun SwimEditor(
     val startZoned = existing?.let { Instant.ofEpochMilli(it.startMillis).atZone(LAKE_ZONE) }
     var date by remember { mutableStateOf(startZoned?.toLocalDate() ?: LocalDate.now(LAKE_ZONE)) }
     var time by remember { mutableStateOf(startZoned?.toLocalTime()?.format(TIME) ?: "07:00") }
-    var minutes by remember { mutableStateOf(existing?.let { (it.durationMillis / 60_000).toString() } ?: "") }
-    var meters by remember { mutableStateOf(existing?.distanceMeters?.toInt()?.toString() ?: "") }
+    var minutes by remember {
+        mutableStateOf(existing?.takeIf { it.durationMillis > 0 }?.let { (it.durationMillis / 60_000).toString() } ?: "")
+    }
     var stroke by remember { mutableStateOf(existing?.stroke ?: Stroke.FREESTYLE) }
     var notes by remember { mutableStateOf(existing?.notes ?: "") }
     var weather by remember { mutableStateOf(existing?.weatherSummary ?: defaultWeather) }
-    var crossingsText by remember { mutableStateOf(existing?.crossingsOverride?.toString() ?: "") }
+    var crossingsText by remember { mutableStateOf(existing?.crossings?.toString() ?: "") }
     var showDatePicker by remember { mutableStateOf(false) }
     var strokeMenu by remember { mutableStateOf(false) }
 
-    val metersValue = meters.toDoubleOrNull()
-    val minutesValue = minutes.toLongOrNull()
+    val crossingsValue = crossingsText.toIntOrNull()
+    val minutesValue = minutes.toLongOrNull() ?: 0L // Duration is optional.
     val timeValue = runCatching { LocalTime.parse(time, TIME) }.getOrNull()
-    val valid = metersValue != null && metersValue > 0 && minutesValue != null && minutesValue > 0 && timeValue != null
+    val valid = crossingsValue != null && crossingsValue > 0 && timeValue != null
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -88,23 +89,16 @@ fun SwimEditor(
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(
-                        value = meters, onValueChange = { meters = it.filter(Char::isDigit) },
-                        label = { Text("Metres") }, singleLine = true, modifier = Modifier.weight(1f),
+                        value = crossingsText, onValueChange = { crossingsText = it.filter(Char::isDigit) },
+                        label = { Text("Crossings") }, singleLine = true, modifier = Modifier.weight(1f),
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     )
                     OutlinedTextField(
                         value = minutes, onValueChange = { minutes = it.filter(Char::isDigit) },
-                        label = { Text("Minutes") }, singleLine = true, modifier = Modifier.weight(1f),
+                        label = { Text("Minutes (optional)") }, singleLine = true, modifier = Modifier.weight(1f),
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     )
                 }
-                val auto = metersValue?.let { Crossings.fromDistance(it) } ?: 0
-                OutlinedTextField(
-                    value = crossingsText, onValueChange = { crossingsText = it.filter(Char::isDigit) },
-                    label = { Text("Crossings (auto: $auto)") }, singleLine = true, modifier = Modifier.fillMaxWidth(),
-                    supportingText = { Text("Leave blank to count full kilometres") },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                )
                 ExposedDropdownMenuBox(expanded = strokeMenu, onExpandedChange = { strokeMenu = it }) {
                     OutlinedTextField(
                         value = stroke.label, onValueChange = {}, readOnly = true, label = { Text("Stroke") },
@@ -133,12 +127,18 @@ fun SwimEditor(
                     startMillis = 0, endMillis = 0, distanceMeters = 0.0,
                 )).copy(
                     startMillis = start.toInstant().toEpochMilli(),
-                    endMillis = start.plusMinutes(minutesValue!!).toInstant().toEpochMilli(),
-                    distanceMeters = metersValue!!,
+                    endMillis = start.plusMinutes(minutesValue).toInstant().toEpochMilli(),
+                    // Manual swims are logged in crossings; imported swims keep their measured distance.
+                    distanceMeters = if (existing == null || existing.source == SwimSource.MANUAL) {
+                        crossingsValue!! * Crossings.CROSSING_METERS
+                    } else existing.distanceMeters,
                     stroke = stroke,
                     notes = notes.trim(),
                     weatherSummary = weather.trim(),
-                    crossingsOverride = crossingsText.toIntOrNull(),
+                    crossingsOverride = crossingsValue?.takeIf {
+                        existing != null && existing.source != SwimSource.MANUAL &&
+                            it != Crossings.fromDistance(existing.distanceMeters)
+                    },
                     edited = existing != null && existing.source != SwimSource.MANUAL,
                     // Saving an edit is the swimmer confirming it was at Lake Cane.
                     locationConfirmed = true,

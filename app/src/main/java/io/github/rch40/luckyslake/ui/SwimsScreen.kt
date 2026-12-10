@@ -78,11 +78,14 @@ private fun SwimCard(swim: Swim, onClick: () -> Unit) {
                     fontWeight = FontWeight.Bold,
                 )
             }
-            Text(
-                "${formatDistance(swim.distanceMeters)} · ${formatDuration(swim.durationMillis)} · " +
-                    "${formatPace(swim.durationMillis, swim.distanceMeters)} · ${swim.stroke.label}",
-                style = MaterialTheme.typography.bodyMedium,
-            )
+            // Manual swims are logged in crossings only, so distance and pace only show for imports.
+            val details = buildList {
+                if (swim.source != SwimSource.MANUAL) add(formatDistance(swim.distanceMeters))
+                if (swim.durationMillis > 0) add(formatDuration(swim.durationMillis))
+                if (swim.source != SwimSource.MANUAL) add(formatPace(swim.durationMillis, swim.distanceMeters))
+                add(swim.stroke.label)
+            }
+            Text(details.joinToString(" · "), style = MaterialTheme.typography.bodyMedium)
             if (swim.weatherSummary.isNotBlank()) {
                 Text(swim.weatherSummary, style = MaterialTheme.typography.bodySmall)
             }
