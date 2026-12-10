@@ -103,3 +103,58 @@ class SessionDistanceTest {
         assertNull(SessionDistance.fromSamples(0, 600_000, listOf(DistanceSample(0, 13_499_000, 71_942.0))))
     }
 }
+
+class PolylineTest {
+    @Test fun decodesGoogleExample() {
+        val points = Polyline.decode("_p~iF~ps|U_ulLnnqC_mqNvxq`@")
+        assertEquals(3, points.size)
+        assertEquals(38.5, points[0].first, 1e-6)
+        assertEquals(-120.2, points[0].second, 1e-6)
+        assertEquals(43.252, points[2].first, 1e-6)
+        assertEquals(-126.453, points[2].second, 1e-6)
+    }
+}
+
+class ImportMergeTest {
+    private fun swim(id: String, source: SwimSource, start: Long, meters: Double = 2000.0, confirmed: Boolean = true) =
+        Swim(id, source, externalId = "$source:$id", startMillis = start, endMillis = start + 1_800_000,
+            distanceMeters = meters, locationConfirmed = confirmed)
+
+    @Test fun sameSwimFromGarminAndStravaIsKeptOnceAndGetsConfirmed() {
+        val fromHealthConnect = swim("hc1", SwimSource.HEALTH_CONNECT, start = 1_000_000, confirmed = false)
+        val fromStrava = swim("s1", SwimSource.STRAVA, start = 1_060_000)
+        val result = ImportMerge.merge(listOf(fromHealthConnect), listOf(fromStrava))
+        assertEquals(0, result.added)
+        assertEquals(1, result.swims.size)
+        assertTrue(result.swims.single().locationConfirmed)
+    }
+
+    @Test fun differentSwimsAreBothAdded() {
+        val result = ImportMerge.merge(emptyList(), listOf(
+            swim("a", SwimSource.STRAVA, start = 0),
+            swim("b", SwimSource.STRAVA, start = 86_400_000),
+        ))
+        assertEquals(2, result.added)
+    }
+
+    @Test fun deletedSwimStaysDeletedAndBlocksItsTwin() {
+        val deleted = swim("hc1", SwimSource.HEALTH_CONNECT, start = 0).copy(deleted = true)
+        val result = ImportMerge.merge(listOf(deleted), listOf(
+            swim("hc1", SwimSource.HEALTH_CONNECT, start = 0),
+            swim("s1", SwimSource.STRAVA, start = 30_000),
+        ))
+        assertEquals(0, result.added)
+        assertTrue(result.swims.single().deleted)
+    }
+
+    @Test fun refreshUpdatesUneditedImportsOnly() {
+        val plain = swim("a", SwimSource.HEALTH_CONNECT, start = 0, meters = 3506.0)
+        val edited = swim("b", SwimSource.HEALTH_CONNECT, start = 86_400_000, meters = 3000.0).copy(edited = true)
+        val result = ImportMerge.merge(listOf(plain, edited), listOf(
+            plain.copy(distanceMeters = 632.0),
+            edited.copy(distanceMeters = 1.0, edited = false),
+        ))
+        assertEquals(632.0, result.swims.first { it.id == "a" }.distanceMeters, 0.0)
+        assertEquals(3000.0, result.swims.first { it.id == "b" }.distanceMeters, 0.0)
+    }
+}

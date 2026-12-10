@@ -32,7 +32,11 @@ import io.github.rch40.luckyslake.domain.SwimSource
 @Composable
 fun SwimsScreen(
     swims: List<Swim>,
+    stravaConnected: Boolean,
+    syncing: Boolean,
     onImport: () -> Unit,
+    onStrava: () -> Unit,
+    onDisconnectStrava: () -> Unit,
     onOpen: (Swim) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -46,10 +50,20 @@ fun SwimsScreen(
             Text("$total crossings", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
             Text("${swims.size} swims logged at Lake Cane", style = MaterialTheme.typography.bodyMedium)
             Spacer(Modifier.padding(4.dp))
-            OutlinedButton(onClick = onImport) {
-                Icon(Icons.Default.Sync, contentDescription = null)
-                Spacer(Modifier.width(8.dp))
-                Text("Import from Health Connect")
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(onClick = onImport) {
+                    Icon(Icons.Default.Sync, contentDescription = null)
+                    Spacer(Modifier.width(8.dp))
+                    Text("Health Connect")
+                }
+                OutlinedButton(onClick = onStrava, enabled = !syncing) {
+                    Icon(Icons.Default.Sync, contentDescription = null)
+                    Spacer(Modifier.width(8.dp))
+                    Text(if (stravaConnected) "Sync Strava" else "Connect Strava")
+                }
+            }
+            if (stravaConnected) {
+                androidx.compose.material3.TextButton(onClick = onDisconnectStrava) { Text("Disconnect Strava") }
             }
         }
         if (swims.isEmpty()) {

@@ -9,7 +9,9 @@ import io.github.rch40.luckyslake.domain.Conditions
 import io.github.rch40.luckyslake.domain.LAKE_ZONE
 import io.github.rch40.luckyslake.domain.Swim
 import io.github.rch40.luckyslake.domain.SwimmerSwims
+import android.net.Uri
 import io.github.rch40.luckyslake.health.HealthConnectImporter
+import io.github.rch40.luckyslake.strava.StravaClient
 import io.github.rch40.luckyslake.weather.WeatherClient
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -30,6 +32,13 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private val repository = SwimRepository(app)
     private val weather = WeatherClient()
     val healthConnect = HealthConnectImporter(app)
+    val strava = StravaClient(app)
+
+    private val _stravaConnected = MutableStateFlow(strava.isConnected)
+    val stravaConnected: StateFlow<Boolean> = _stravaConnected.asStateFlow()
+
+    private val _syncing = MutableStateFlow(false)
+    val syncing: StateFlow<Boolean> = _syncing.asStateFlow()
 
     /** Visible swims, newest first. */
     val swims: StateFlow<List<Swim>> = repository.swims
@@ -54,6 +63,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             ) {
                 importFromHealthConnect(quiet = true)
             }
+            if (strava.isConnected) importFromStrava(quiet = true)
         }
         refreshConditions()
     }
@@ -75,6 +85,39 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 }
             }.onFailure { _message.value = "Import failed: ${it.message}" }
         }
+    }
+
+    fun importFromStrava(quiet: Boolean = false) {
+        viewModelScope.launch {
+            _syncing.value = true
+            val result = runCatching { repository.mergeImported(strava.importSwims()) }
+            _syncing.value = false
+            _stravaConnected.value = strava.isConnected
+            result.onSuccess { added ->
+                if (!quiet || added > 0) {
+                    _message.value = if (added == 0) "No new Lake Cane swims on Strava" else "Imported $added new swim(s) from Strava"
+                }
+            }.onFailure { _message.value = it.message ?: "Strava import failed" }
+        }
+    }
+
+    /** Called with the redirect Strava sends after the swimmer approves access. */
+    fun finishStravaSignIn(uri: Uri) {
+        viewModelScope.launch {
+            runCatching { strava.completeSignIn(uri) }
+                .onSuccess {
+                    _stravaConnected.value = true
+                    _message.value = "Connected to Strava" + (strava.athleteName?.let { " as $it" } ?: "")
+                    importFromStrava()
+                }
+                .onFailure { _message.value = it.message ?: "Strava sign-in failed" }
+        }
+    }
+
+    fun disconnectStrava() {
+        strava.disconnect()
+        _stravaConnected.value = false
+        _message.value = "Disconnected from Strava"
     }
 
     fun saveSwim(swim: Swim) {

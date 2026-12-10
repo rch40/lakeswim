@@ -8,6 +8,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.viewModels
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
@@ -36,7 +37,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.viewmodel.compose.viewModel
 import io.github.rch40.luckyslake.domain.Swim
 import io.github.rch40.luckyslake.health.HealthConnectImporter
 import io.github.rch40.luckyslake.ui.AppViewModel
@@ -49,10 +49,23 @@ import io.github.rch40.luckyslake.ui.SwimsScreen
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
+    private val vm: AppViewModel by viewModels()
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        setContent { LuckysTheme { LuckysApp() } }
+        if (savedInstanceState == null) handleStravaRedirect(intent)
+        setContent { LuckysTheme { LuckysApp(vm) } }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        handleStravaRedirect(intent)
+    }
+
+    private fun handleStravaRedirect(intent: Intent?) {
+        val uri = intent?.data
+        if (vm.strava.isRedirect(uri)) vm.finishStravaSignIn(uri!!)
     }
 }
 
@@ -68,11 +81,13 @@ private val NEW_SWIM = Swim(id = "", source = io.github.rch40.luckyslake.domain.
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun LuckysApp(vm: AppViewModel = viewModel()) {
+private fun LuckysApp(vm: AppViewModel) {
     val context = androidx.compose.ui.platform.LocalContext.current
     val swims by vm.swims.collectAsStateWithLifecycle()
     val conditions by vm.conditions.collectAsStateWithLifecycle()
     val message by vm.message.collectAsStateWithLifecycle()
+    val stravaConnected by vm.stravaConnected.collectAsStateWithLifecycle()
+    val syncing by vm.syncing.collectAsStateWithLifecycle()
     var tab by rememberSaveable { mutableStateOf(Tab.SWIMS) }
     var editing by remember { mutableStateOf<Swim?>(null) }
     val snackbar = remember { SnackbarHostState() }
@@ -104,6 +119,18 @@ private fun LuckysApp(vm: AppViewModel = viewModel()) {
         }
     }
 
+    fun startStrava() {
+        when {
+            !vm.strava.isConfigured -> vm.showMessage("Add your Strava API keys to secrets.properties (see README)")
+            stravaConnected -> vm.importFromStrava()
+            else -> try {
+                context.startActivity(Intent(Intent.ACTION_VIEW, vm.strava.authorizeUri()))
+            } catch (_: ActivityNotFoundException) {
+                vm.showMessage("No browser found to sign in to Strava")
+            }
+        }
+    }
+
     Scaffold(
         topBar = { TopAppBar(title = { Text("Lucky's Lake Swim") }) },
         snackbarHost = { SnackbarHost(snackbar) },
@@ -127,7 +154,16 @@ private fun LuckysApp(vm: AppViewModel = viewModel()) {
     ) { padding ->
         val modifier = Modifier.padding(padding)
         when (tab) {
-            Tab.SWIMS -> SwimsScreen(swims, onImport = ::startImport, onOpen = { editing = it }, modifier = modifier)
+            Tab.SWIMS -> SwimsScreen(
+                swims,
+                stravaConnected = stravaConnected,
+                syncing = syncing,
+                onImport = ::startImport,
+                onStrava = ::startStrava,
+                onDisconnectStrava = vm::disconnectStrava,
+                onOpen = { editing = it },
+                modifier = modifier,
+            )
             Tab.CONDITIONS -> ConditionsScreen(conditions, onRefresh = vm::refreshConditions, modifier = modifier)
             Tab.LEADERBOARD -> LeaderboardScreen(swims, vm.sampleSwimmers, modifier = modifier)
             Tab.BADGES -> BadgesScreen(swims.sumOf { it.crossings }, modifier = modifier)
