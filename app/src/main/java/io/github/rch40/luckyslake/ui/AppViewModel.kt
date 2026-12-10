@@ -10,6 +10,9 @@ import io.github.rch40.luckyslake.domain.Conditions
 import io.github.rch40.luckyslake.domain.LAKE_ZONE
 import io.github.rch40.luckyslake.domain.Profile
 import io.github.rch40.luckyslake.domain.Swim
+import io.github.rch40.luckyslake.domain.Weather
+import io.github.rch40.luckyslake.domain.fromCode
+import io.github.rch40.luckyslake.domain.localDate
 import io.github.rch40.luckyslake.domain.SwimmerSwims
 import android.net.Uri
 import io.github.rch40.luckyslake.domain.LakeSensor
@@ -64,7 +67,17 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
     fun confirmSwim(swim: Swim) {
-        viewModelScope.launch { repository.upsert(swim.copy(confirmed = true)) }
+        // Adding a swim is the swimmer vouching it was at Lake Cane. For a swim from today,
+        // fill in weather and water temp from current conditions, as a new log would.
+        val now = currentConditions()?.takeIf { swim.localDate() == LocalDate.now(LAKE_ZONE) }
+        val logged = swim.copy(
+            confirmed = true,
+            locationConfirmed = true,
+            weather = swim.weather ?: now?.let { Weather.fromCode(it.weatherCode) },
+            waterTempF = swim.waterTempF ?: now?.waterTempF?.toInt(),
+            weatherSummary = swim.weatherSummary.ifBlank { now?.summary.orEmpty() },
+        )
+        viewModelScope.launch { repository.upsert(logged) }
         _message.value = "Added ${swim.crossings} crossing(s) to your log"
     }
 

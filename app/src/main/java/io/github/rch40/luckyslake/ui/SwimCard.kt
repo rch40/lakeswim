@@ -71,12 +71,9 @@ private fun Value(text: String) = Text(text, style = MaterialTheme.typography.ti
 private fun sourceLabel(swim: Swim): String {
     val source = when (swim.source) {
         SwimSource.MANUAL -> "LOGGED BY HAND"
-        SwimSource.HEALTH_CONNECT -> "FROM WATCH, CONFIRMED"
-        SwimSource.STRAVA -> "FROM STRAVA, CONFIRMED"
+        SwimSource.HEALTH_CONNECT -> "FROM YOUR WATCH"
+        SwimSource.STRAVA -> "FROM STRAVA"
     }
-    return when {
-        !swim.locationConfirmed -> "$source · NO GPS, TAP EDIT TO CONFIRM"
-        swim.edited -> "$source · EDITED"
-        else -> source
-    }
+    // Only logged (confirmed) swims use this card, so no "confirm" prompt here.
+    return if (swim.edited) "$source · EDITED" else source
 }
