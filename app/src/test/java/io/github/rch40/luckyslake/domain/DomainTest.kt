@@ -247,3 +247,45 @@ class LakeSensorTest {
         assertEquals(74.0, c.copy(sensor = SensorReading(74.0, 0)).waterTempF, 0.0)
     }
 }
+
+class MqttCodecTest {
+    private fun hex(b: ByteArray) = b.joinToString("") { "%02x".format(it) }
+
+    @Test fun connectWithLogin() {
+        val p = MqttCodec.connect("c1", "u", "p")
+        // header, length 20, "MQTT", level 4, flags user+pass+clean, keepalive 60, ids
+        assertEquals("1014" + "00044d515454" + "04" + "c2" + "003c" + "00026331" + "000175" + "000170", hex(p))
+    }
+
+    @Test fun subscribeLayout() {
+        assertEquals("820a" + "0001" + "0005612f622f23" + "00", hex(MqttCodec.subscribe(1, "a/b/#")))
+    }
+
+    @Test fun readerHandlesSplitAndMergedFrames() {
+        val r = MqttCodec.Reader()
+        val connack = byteArrayOf(0x20, 0x02, 0x00, 0x00)
+        val publish = byteArrayOf(0x30, 0x05, 0x00, 0x01, 't'.code.toByte(), 'h'.code.toByte(), 'i'.code.toByte())
+        assertTrue(r.feed(connack.copyOfRange(0, 1)).isEmpty())
+        val both = r.feed(connack.copyOfRange(1, 4) + publish.copyOfRange(0, 3))
+        assertEquals(1, both.size)
+        assertEquals(MqttCodec.CONNACK, both[0].first)
+        assertEquals(0, MqttCodec.connackCode(both[0].third))
+        val rest = r.feed(publish.copyOfRange(3, publish.size))
+        assertEquals(MqttCodec.PUBLISH, rest[0].first)
+        val pub = MqttCodec.parsePublish(rest[0].second, rest[0].third)
+        assertEquals("t", pub.topic)
+        assertEquals("hi", String(pub.payload))
+    }
+
+    @Test fun longPacketLength() {
+        val payload = "9504,12/10/2026,17:00:34,74.0,0".repeat(10).toByteArray()
+        val topic = "ymca/feeds/9504".toByteArray()
+        val body = byteArrayOf(0, topic.size.toByte()) + topic + payload
+        val header = byteArrayOf(0x30, ((body.size % 128) or 0x80).toByte(), (body.size / 128).toByte())
+        val got = MqttCodec.Reader().feed(header + body)
+        assertEquals(1, got.size)
+        val pub = MqttCodec.parsePublish(got[0].second, got[0].third)
+        assertEquals("ymca/feeds/9504", pub.topic)
+        assertEquals(payload.size, pub.payload.size)
+    }
+}

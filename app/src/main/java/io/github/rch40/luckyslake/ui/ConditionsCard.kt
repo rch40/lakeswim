@@ -46,7 +46,7 @@ fun ConditionsCard(state: ConditionsState, onRefresh: () -> Unit, modifier: Modi
                         "${c.rating.detail} Sky: ${c.description}. " + (
                             c.sensor?.let { "Water temperature from the Lake Cane sensor at ${formatTime(it.takenAtMillis)}." }
                                 ?: "Water temperature is estimated from recent air temperatures."
-                            ),
+                            ) + (state.sensorProblem?.let { " Lake sensor: $it." } ?: ""),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )

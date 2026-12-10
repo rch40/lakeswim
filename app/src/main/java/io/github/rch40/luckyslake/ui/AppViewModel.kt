@@ -32,7 +32,8 @@ import java.time.LocalDate
 
 sealed interface ConditionsState {
     data object Loading : ConditionsState
-    data class Loaded(val conditions: Conditions) : ConditionsState
+    /** [sensorProblem] explains why the live water temperature is missing, when the sensor is set up. */
+    data class Loaded(val conditions: Conditions, val sensorProblem: String? = null) : ConditionsState
     data class Failed(val message: String) : ConditionsState
 }
 
@@ -108,12 +109,20 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         _conditions.value = ConditionsState.Loading
         viewModelScope.launch {
             // Weather and the lake sensor load side by side; the sensor is optional.
-            val reading = async {
-                runCatching { sensor.latestReading() }.getOrNull()
-                    ?.takeIf { System.currentTimeMillis() - it.takenAtMillis < LakeSensor.MAX_AGE_MILLIS }
+            val sensorResult = async {
+                runCatching { sensor.latestReading() }.getOrElse { Result.failure(it) }.mapCatching {
+                    check(System.currentTimeMillis() - it.takenAtMillis < LakeSensor.MAX_AGE_MILLIS) { "latest reading is over 6 hours old" }
+                    it
+                }
             }
             _conditions.value = runCatching { weather.fetch() }.fold(
-                { ConditionsState.Loaded(it.copy(sensor = reading.await())) },
+                {
+                    val r = sensorResult.await()
+                    ConditionsState.Loaded(
+                        it.copy(sensor = r.getOrNull()),
+                        sensorProblem = if (sensor.isConfigured) r.exceptionOrNull()?.message else null,
+                    )
+                },
                 { ConditionsState.Failed(it.message ?: "Couldn't load weather") },
             )
         }

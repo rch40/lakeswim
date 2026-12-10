@@ -68,7 +68,7 @@ dependencies {
     implementation(libs.compose.material.icons)
     implementation(libs.health.connect)
     implementation(libs.kotlinx.serialization.json)
-    implementation(libs.paho.mqtt)
+    implementation(libs.okhttp)
     debugImplementation(libs.compose.ui.tooling)
 
     testImplementation(libs.junit)
