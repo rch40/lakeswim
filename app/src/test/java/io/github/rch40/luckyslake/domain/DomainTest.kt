@@ -226,3 +226,24 @@ class ConfirmationTest {
         assertTrue(result.swims.single().isConfirmed)
     }
 }
+
+class LakeSensorTest {
+    @Test fun parsesLakeCaneReading() {
+        val r = LakeSensor.parseLakeCane("9504,12/10/2026,17:00:34,74.0,0")!!
+        assertEquals(74.0, r.tempF, 0.0)
+        val expected = java.time.LocalDateTime.of(2026, 12, 10, 17, 0, 34).atZone(LAKE_ZONE).toInstant().toEpochMilli()
+        assertEquals(expected, r.takenAtMillis)
+    }
+
+    @Test fun ignoresPoolsAndJunk() {
+        assertNull(LakeSensor.parseLakeCane("9501,12/10/2026,17:00:07,80.5,0"))
+        assertNull(LakeSensor.parseLakeCane("9504,12/10/2026,17:00:34,-196.6,0"))
+        assertNull(LakeSensor.parseLakeCane("garbage"))
+    }
+
+    @Test fun conditionsPreferTheSensor() {
+        val c = Conditions(80.0, 70.0, 5.0, 3.0, 0, 0)
+        assertEquals(70.0, c.waterTempF, 0.0)
+        assertEquals(74.0, c.copy(sensor = SensorReading(74.0, 0)).waterTempF, 0.0)
+    }
+}

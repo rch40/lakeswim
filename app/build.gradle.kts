@@ -31,6 +31,11 @@ android {
         fun secret(name: String) = secrets.getProperty(name) ?: System.getenv(name) ?: ""
         buildConfigField("String", "STRAVA_CLIENT_ID", "\"${secret("STRAVA_CLIENT_ID")}\"")
         buildConfigField("String", "STRAVA_CLIENT_SECRET", "\"${secret("STRAVA_CLIENT_SECRET")}\"")
+        // Live Lake Cane water temperature feed (see secrets.properties.example).
+        buildConfigField("String", "LAKE_SENSOR_URL", "\"${secret("LAKE_SENSOR_URL")}\"")
+        buildConfigField("String", "LAKE_SENSOR_USER", "\"${secret("LAKE_SENSOR_USER")}\"")
+        buildConfigField("String", "LAKE_SENSOR_PASSWORD", "\"${secret("LAKE_SENSOR_PASSWORD")}\"")
+        buildConfigField("String", "LAKE_SENSOR_TOPIC", "\"${secret("LAKE_SENSOR_TOPIC")}\"")
     }
 
     buildTypes {
@@ -63,6 +68,7 @@ dependencies {
     implementation(libs.compose.material.icons)
     implementation(libs.health.connect)
     implementation(libs.kotlinx.serialization.json)
+    implementation(libs.paho.mqtt)
     debugImplementation(libs.compose.ui.tooling)
 
     testImplementation(libs.junit)

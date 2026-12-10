@@ -38,3 +38,7 @@ private val dayHeader = DateTimeFormatter.ofPattern("EEE, MMM d, yyyy", Locale.U
 
 fun formatDate(date: java.time.LocalDate): String = shortDate.format(date).uppercase(Locale.US)
 fun formatDayHeader(date: java.time.LocalDate): String = dayHeader.format(date).uppercase(Locale.US)
+
+private val clockTime = DateTimeFormatter.ofPattern("h:mm a", Locale.US)
+
+fun formatTime(millis: Long): String = clockTime.format(Instant.ofEpochMilli(millis).atZone(LAKE_ZONE))

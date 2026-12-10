@@ -85,7 +85,7 @@ fun SwimForm(
     var waterTemp by remember {
         mutableStateOf(
             existing?.waterTempF?.toString()
-                ?: if (existing == null) conditions?.estimatedWaterTempF?.toInt()?.coerceIn(55, 99)?.toString() ?: "80" else "",
+                ?: if (existing == null) conditions?.waterTempF?.toInt()?.coerceIn(55, 99)?.toString() ?: "80" else "",
         )
     }
     var health by remember { mutableStateOf(existing?.health) }

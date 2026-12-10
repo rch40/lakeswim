@@ -7,11 +7,17 @@ data class Conditions(
     val uvIndex: Double,
     val weatherCode: Int,
     val fetchedAtMillis: Long,
+    /** From the Lake Cane sensor, when a fresh reading is available. */
+    val sensor: SensorReading? = null,
 ) {
+    /** The measured temperature when there is one, otherwise the estimate. */
+    val waterTempF: Double get() = sensor?.tempF ?: estimatedWaterTempF
+    val waterTempMeasured: Boolean get() = sensor != null
+
     val description: String get() = WeatherCodes.describe(weatherCode)
     val rating: SwimRating get() = SwimRating.rate(this)
     val summary: String get() =
-        "${airTempF.toInt()}°F air, ~${estimatedWaterTempF.toInt()}°F water, ${windMph.toInt()} mph wind, $description"
+        "${airTempF.toInt()}°F air, ${if (waterTempMeasured) "" else "~"}${waterTempF.toInt()}°F water, ${windMph.toInt()} mph wind, $description"
 }
 
 enum class SwimRating(val label: String, val detail: String) {
@@ -23,8 +29,8 @@ enum class SwimRating(val label: String, val detail: String) {
     companion object {
         fun rate(c: Conditions): SwimRating = when {
             WeatherCodes.isThunder(c.weatherCode) -> NO_SWIM
-            c.windMph >= 18 || c.estimatedWaterTempF < 62 || c.estimatedWaterTempF > 90 -> CAUTION
-            c.windMph >= 10 || c.uvIndex >= 8 || c.estimatedWaterTempF < 70 -> GOOD
+            c.windMph >= 18 || c.waterTempF < 62 || c.waterTempF > 90 -> CAUTION
+            c.windMph >= 10 || c.uvIndex >= 8 || c.waterTempF < 70 -> GOOD
             else -> GREAT
         }
     }

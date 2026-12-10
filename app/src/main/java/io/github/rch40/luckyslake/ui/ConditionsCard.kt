@@ -38,12 +38,15 @@ fun ConditionsCard(state: ConditionsState, onRefresh: () -> Unit, modifier: Modi
                     val c = state.conditions
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Stat("AIR", "${c.airTempF.toInt()}°", Modifier.weight(1f))
-                        Stat("WATER EST.", "${c.estimatedWaterTempF.toInt()}°", Modifier.weight(1f))
+                        Stat(if (c.waterTempMeasured) "WATER" else "WATER EST.", "${c.waterTempF.toInt()}°", Modifier.weight(1f))
                         Stat("WIND", "${c.windMph.toInt()} mph", Modifier.weight(1f))
                         Stat("UV", String.format(Locale.US, "%.0f", c.uvIndex), Modifier.weight(1f))
                     }
                     Text(
-                        "${c.rating.detail} Sky: ${c.description}. Water temperature is estimated from recent air temperatures.",
+                        "${c.rating.detail} Sky: ${c.description}. " + (
+                            c.sensor?.let { "Water temperature from the Lake Cane sensor at ${formatTime(it.takenAtMillis)}." }
+                                ?: "Water temperature is estimated from recent air temperatures."
+                            ),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )

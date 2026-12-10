@@ -14,7 +14,7 @@ The app mirrors the screens and log fields of [luckysapp.com](https://luckysapp.
 - **Leaderboard:** Overall or Daily, by crossings or by time in the water, with a leaderboard opt-out.
 - **Automatic import from your watch** through [Health Connect](https://developer.android.com/health-and-fitness/guides/health-connect) (Garmin, Samsung, Fitbit and others) and **Strava**. Only open water swims at Lake Cane are kept, and a swim that arrives from both is kept once.
 - **Crossing count:** the lake is about 1 km long and only full crossings count, with 150 m of slack for GPS reading short. So 1,500 m is 1 crossing and 1,850 m is 2. You can correct the count on any swim.
-- **Conditions:** air temperature, estimated water temperature, wind, UV and a swim rating from [Open-Meteo](https://open-meteo.com).
+- **Conditions:** air temperature, live water temperature from the Lake Cane sensor (or an estimate when the sensor isn't configured), wind, UV and a swim rating from [Open-Meteo](https://open-meteo.com).
 
 ## Build and run
 

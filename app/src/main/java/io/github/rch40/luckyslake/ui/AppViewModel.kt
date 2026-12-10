@@ -12,7 +12,9 @@ import io.github.rch40.luckyslake.domain.Profile
 import io.github.rch40.luckyslake.domain.Swim
 import io.github.rch40.luckyslake.domain.SwimmerSwims
 import android.net.Uri
+import io.github.rch40.luckyslake.domain.LakeSensor
 import io.github.rch40.luckyslake.health.HealthConnectImporter
+import io.github.rch40.luckyslake.sensor.LakeSensorClient
 import io.github.rch40.luckyslake.strava.StravaClient
 import io.github.rch40.luckyslake.weather.WeatherClient
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -21,6 +23,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 
@@ -40,6 +43,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         _message.value = "Settings saved"
     }
     private val weather = WeatherClient()
+    private val sensor = LakeSensorClient()
     val healthConnect = HealthConnectImporter(app)
     val strava = StravaClient(app)
 
@@ -90,8 +94,15 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun refreshConditions() {
         _conditions.value = ConditionsState.Loading
         viewModelScope.launch {
-            _conditions.value = runCatching { weather.fetch() }
-                .fold({ ConditionsState.Loaded(it) }, { ConditionsState.Failed(it.message ?: "Couldn't load weather") })
+            // Weather and the lake sensor load side by side; the sensor is optional.
+            val reading = async {
+                runCatching { sensor.latestReading() }.getOrNull()
+                    ?.takeIf { System.currentTimeMillis() - it.takenAtMillis < LakeSensor.MAX_AGE_MILLIS }
+            }
+            _conditions.value = runCatching { weather.fetch() }.fold(
+                { ConditionsState.Loaded(it.copy(sensor = reading.await())) },
+                { ConditionsState.Failed(it.message ?: "Couldn't load weather") },
+            )
         }
     }
 
