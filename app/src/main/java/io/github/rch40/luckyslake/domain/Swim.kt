@@ -69,7 +69,17 @@ data class Swim(
     val locationConfirmed: Boolean = true,
     /** What the source sent, shown in the editor to help debug imports. */
     val diagnostics: String = "",
+    /**
+     * Imported swims are suggestions until the swimmer confirms them, and only confirmed swims
+     * count. Null (swims saved by older versions) means: manual or edited swims count, imports don't.
+     */
+    val confirmed: Boolean? = null,
 ) {
+    val isConfirmed: Boolean get() = confirmed ?: (source == SwimSource.MANUAL || edited)
+
+    /** True for an imported swim waiting for the swimmer to confirm or dismiss it. */
+    val needsReview: Boolean get() = !deleted && !isConfirmed
+
     val crossings: Int get() = crossingsOverride ?: Crossings.fromDistance(distanceMeters)
     val durationMillis: Long get() = (endMillis - startMillis).coerceAtLeast(0)
 }

@@ -118,6 +118,7 @@ class HealthConnectImporter(private val context: Context) {
             notes = session.notes.orEmpty(),
             locationConfirmed = locationConfirmed,
             diagnostics = diagnostics,
+            confirmed = false,
         )
     }
 

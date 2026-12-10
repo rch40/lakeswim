@@ -49,10 +49,20 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private val _syncing = MutableStateFlow(false)
     val syncing: StateFlow<Boolean> = _syncing.asStateFlow()
 
-    /** Visible swims, newest first. */
+    /** Logged (confirmed) swims, newest first. These are the ones that count. */
     val swims: StateFlow<List<Swim>> = repository.swims
-        .map { list -> list.filter { !it.deleted } }
+        .map { list -> list.filter { !it.deleted && it.isConfirmed } }
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
+    /** Imported swims waiting for the swimmer to confirm or dismiss. */
+    val toReview: StateFlow<List<Swim>> = repository.swims
+        .map { list -> list.filter { it.needsReview } }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
+    fun confirmSwim(swim: Swim) {
+        viewModelScope.launch { repository.upsert(swim.copy(confirmed = true)) }
+        _message.value = "Added ${swim.crossings} crossing(s) to your log"
+    }
 
     val sampleSwimmers: List<SwimmerSwims> = SampleSwimmers.generate(LocalDate.now(LAKE_ZONE))
 
@@ -90,7 +100,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             val result = runCatching { repository.mergeImported(healthConnect.importSwims()) }
             result.onSuccess { added ->
                 if (!quiet || added > 0) {
-                    _message.value = if (added == 0) "No new Lake Cane swims found" else "Imported $added new swim(s)"
+                    _message.value = if (added == 0) "No new Lake Cane swims found" else "$added new swim(s) to review on Home"
                 }
             }.onFailure { _message.value = "Import failed: ${it.message}" }
         }
@@ -104,7 +114,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             _stravaConnected.value = strava.isConnected
             result.onSuccess { added ->
                 if (!quiet || added > 0) {
-                    _message.value = if (added == 0) "No new Lake Cane swims on Strava" else "Imported $added new swim(s) from Strava"
+                    _message.value = if (added == 0) "No new Lake Cane swims on Strava" else "$added new Strava swim(s) to review on Home"
                 }
             }.onFailure { _message.value = it.message ?: "Strava import failed" }
         }

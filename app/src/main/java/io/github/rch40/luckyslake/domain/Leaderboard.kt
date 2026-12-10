@@ -27,7 +27,7 @@ data class DailyBoard(val date: LocalDate, val rows: List<LeaderboardRow>)
 object Leaderboard {
     fun overall(swimmers: List<SwimmerSwims>, metric: LeaderboardMetric): List<LeaderboardRow> =
         rank(swimmers.map { s ->
-            val swims = s.swims.filter { !it.deleted }
+            val swims = s.swims.filter { !it.deleted && it.isConfirmed }
             val value = when (metric) {
                 LeaderboardMetric.CROSSINGS -> (s.previousCrossings + swims.sumOf { it.crossings }).toLong()
                 LeaderboardMetric.TIME -> swims.sumOf { it.durationMillis } / 1000
@@ -40,7 +40,7 @@ object Leaderboard {
         (0 until days).map { offset ->
             val date = today.minusDays(offset.toLong())
             DailyBoard(date, rank(swimmers.map { s ->
-                val swims = s.swims.filter { !it.deleted && it.localDate() == date }
+                val swims = s.swims.filter { !it.deleted && it.isConfirmed && it.localDate() == date }
                 val value = when (metric) {
                     LeaderboardMetric.CROSSINGS -> swims.sumOf { it.crossings }.toLong()
                     LeaderboardMetric.TIME -> swims.sumOf { it.durationMillis } / 1000

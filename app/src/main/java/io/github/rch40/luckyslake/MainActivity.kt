@@ -88,6 +88,7 @@ private enum class Tab(val label: String, val icon: ImageVector) {
 private fun LuckysApp(vm: AppViewModel) {
     val context = LocalContext.current
     val swims by vm.swims.collectAsStateWithLifecycle()
+    val toReview by vm.toReview.collectAsStateWithLifecycle()
     val conditions by vm.conditions.collectAsStateWithLifecycle()
     val message by vm.message.collectAsStateWithLifecycle()
     val profile by vm.profile.collectAsStateWithLifecycle()
@@ -159,7 +160,13 @@ private fun LuckysApp(vm: AppViewModel) {
     ) { padding ->
         val modifier = Modifier.padding(padding)
         when (tab) {
-            Tab.DASHBOARD -> DashboardScreen(profile, swims, conditions, vm::refreshConditions, onEdit = { editing = it }, modifier = modifier)
+            Tab.DASHBOARD -> DashboardScreen(
+                profile, swims, toReview, conditions, vm::refreshConditions,
+                onEdit = { editing = it },
+                onConfirm = vm::confirmSwim,
+                onDismiss = { vm.deleteSwim(it.id) },
+                modifier = modifier,
+            )
             Tab.LOG -> key(logFormKey) {
                 SwimForm(
                     existing = null,
@@ -173,7 +180,13 @@ private fun LuckysApp(vm: AppViewModel) {
                     modifier = modifier,
                 )
             }
-            Tab.HISTORY -> HistoryScreen(swims, vm.sampleSwimmers, profile.displayName, onEdit = { editing = it }, modifier = modifier)
+            Tab.HISTORY -> HistoryScreen(
+                swims, toReview, vm.sampleSwimmers, profile.displayName,
+                onEdit = { editing = it },
+                onConfirm = vm::confirmSwim,
+                onDismiss = { vm.deleteSwim(it.id) },
+                modifier = modifier,
+            )
             Tab.LEADERBOARD -> LeaderboardScreen(profile, swims, vm.sampleSwimmers, modifier = modifier)
             Tab.SETTINGS -> SettingsScreen(
                 profile = profile,

@@ -16,7 +16,11 @@ import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -44,9 +48,12 @@ import java.time.LocalDate
 fun DashboardScreen(
     profile: Profile,
     swims: List<Swim>,
+    toReview: List<Swim>,
     conditions: ConditionsState,
     onRefreshConditions: () -> Unit,
     onEdit: (Swim) -> Unit,
+    onConfirm: (Swim) -> Unit,
+    onDismiss: (Swim) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val total = Stats.totalCrossings(profile, swims)
@@ -65,14 +72,23 @@ fun DashboardScreen(
             Text("DASHBOARD", style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.primary)
             Text(badge?.name?.uppercase() ?: "LOG YOUR FIRST CROSSING", style = MaterialTheme.typography.labelLarge)
             Text(profile.displayName.uppercase(), style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(top = 8.dp))
-            Text("$total", fontSize = 72.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
-            Text("CROSSINGS", style = MaterialTheme.typography.labelLarge)
-            if (next != null) {
-                val floor = badge?.minLaps ?: 0
-                LinearProgressIndicator(
-                    progress = { ((total - floor).toFloat() / (next.minLaps - floor)).coerceIn(0f, 1f) },
-                    modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+            // Ring shows progress from the current badge to the next one.
+            val floor = badge?.minLaps ?: 0
+            val progress = if (next == null) 1f else ((total - floor).toFloat() / (next.minLaps - floor)).coerceIn(0f, 1f)
+            Box(Modifier.padding(vertical = 12.dp).size(220.dp), contentAlignment = Alignment.Center) {
+                CircularProgressIndicator(
+                    progress = { progress },
+                    modifier = Modifier.fillMaxSize(),
+                    strokeWidth = 14.dp,
+                    trackColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    strokeCap = StrokeCap.Round,
                 )
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text("$total", fontSize = 64.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                    Text("CROSSINGS", style = MaterialTheme.typography.labelLarge)
+                }
+            }
+            if (next != null) {
                 Text(
                     "${next.minLaps - total} to ${next.name} · tap for all badges",
                     style = MaterialTheme.typography.bodySmall,
@@ -85,8 +101,22 @@ fun DashboardScreen(
             Stat("LOGS", swims.size.toString(), Modifier.weight(1f))
             Stat("ACTIVE FOR", Stats.activeFor(swims.minByOrNull { it.startMillis }?.localDate(), LocalDate.now(LAKE_ZONE)), Modifier.weight(1f))
         }
+        if (toReview.isNotEmpty()) {
+            Text("TO REVIEW (${toReview.size})", style = MaterialTheme.typography.titleLarge, color = Color(0xFFFFB74D))
+            Text(
+                "Swims found on your watch or Strava. They don't count until you add them.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            toReview.forEach { swim ->
+                ReviewCard(swim, onConfirm = { onConfirm(swim) }, onEdit = { onEdit(swim) }, onDismiss = { onDismiss(swim) })
+            }
+        }
         ConditionsCard(conditions, onRefreshConditions)
-        swims.firstOrNull()?.let { latest -> SwimCard(latest, onEdit = { onEdit(latest) }) }
+        swims.firstOrNull()?.let { latest ->
+            Text("LATEST LOG", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.primary)
+            SwimCard(latest, onEdit = { onEdit(latest) })
+        }
     }
 
     if (showBadges) {

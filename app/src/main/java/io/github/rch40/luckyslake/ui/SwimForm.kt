@@ -191,8 +191,9 @@ fun SwimForm(
                         waterQuality = waterQuality,
                         notes = notes.trim(),
                         edited = isImport,
-                        // Saving is the swimmer confirming the swim was at Lake Cane.
+                        // Saving is the swimmer confirming the swim, and that it was at Lake Cane.
                         locationConfirmed = true,
+                        confirmed = true,
                     ),
                 )
             },

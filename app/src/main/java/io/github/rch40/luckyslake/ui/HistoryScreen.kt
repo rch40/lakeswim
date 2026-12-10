@@ -27,9 +27,12 @@ import io.github.rch40.luckyslake.domain.SwimmerSwims
 @Composable
 fun HistoryScreen(
     mySwims: List<Swim>,
+    toReview: List<Swim>,
     others: List<SwimmerSwims>,
     myName: String,
     onEdit: (Swim) -> Unit,
+    onConfirm: (Swim) -> Unit,
+    onDismiss: (Swim) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var tab by rememberSaveable { mutableIntStateOf(0) }
@@ -55,6 +58,9 @@ fun HistoryScreen(
             }
         }
         if (tab == 0) {
+            items(toReview, key = { "review-${it.id}" }) { swim ->
+                ReviewCard(swim, onConfirm = { onConfirm(swim) }, onEdit = { onEdit(swim) }, onDismiss = { onDismiss(swim) })
+            }
             if (mySwims.isEmpty()) item { Text("No swims yet. Tap + to log one, or connect Health Connect or Strava in Settings.") }
             items(mySwims, key = { it.id }) { swim -> SwimCard(swim, onEdit = { onEdit(swim) }) }
         } else {

@@ -198,3 +198,31 @@ class ImportMergeTest {
         assertEquals(3000.0, result.swims.first { it.id == "b" }.distanceMeters, 0.0)
     }
 }
+
+class ConfirmationTest {
+    private val manual = Swim("m", SwimSource.MANUAL, startMillis = 0, endMillis = 0, distanceMeters = 2000.0)
+    private val imported = Swim("i", SwimSource.STRAVA, externalId = "strava:1", startMillis = 0, endMillis = 0,
+        distanceMeters = 3000.0, confirmed = false)
+
+    @Test fun importsOnlyCountOnceConfirmed() {
+        assertTrue(imported.needsReview)
+        assertEquals(2, Stats.totalCrossings(Profile(), listOf(manual, imported)))
+        assertEquals(5, Stats.totalCrossings(Profile(), listOf(manual, imported.copy(confirmed = true))))
+        val board = Leaderboard.overall(listOf(SwimmerSwims("You", true, listOf(manual, imported))), LeaderboardMetric.CROSSINGS)
+        assertEquals(2L, board.single().value)
+    }
+
+    @Test fun olderSavedSwimsKeepWorking() {
+        // Saved before the confirmed field existed: manual and edited swims count, plain imports wait for review.
+        assertTrue(manual.isConfirmed)
+        assertFalse(imported.copy(confirmed = null).isConfirmed)
+        assertTrue(imported.copy(confirmed = null, edited = true).isConfirmed)
+        assertFalse(imported.copy(deleted = true).needsReview)
+    }
+
+    @Test fun refreshKeepsConfirmation() {
+        val saved = imported.copy(confirmed = true)
+        val result = ImportMerge.merge(listOf(saved), listOf(imported.copy(distanceMeters = 3100.0)))
+        assertTrue(result.swims.single().isConfirmed)
+    }
+}

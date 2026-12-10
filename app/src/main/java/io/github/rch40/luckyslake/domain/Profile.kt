@@ -18,7 +18,7 @@ data class Profile(
 
 object Stats {
     fun totalCrossings(profile: Profile, swims: List<Swim>): Int =
-        profile.previousCrossings + swims.filter { !it.deleted }.sumOf { it.crossings }
+        profile.previousCrossings + swims.filter { !it.deleted && it.isConfirmed }.sumOf { it.crossings }
 
     /** "1 YRS 4 MO" style text, from the first logged swim to [today]. */
     fun activeFor(firstSwim: LocalDate?, today: LocalDate): String {

@@ -96,6 +96,7 @@ class StravaClient(context: Context) {
             distanceMeters = distance,
             notes = name,
             locationConfirmed = true,
+            confirmed = false,
             diagnostics = "Strava activity $id, $sportType, ${distance.toInt()} m, " +
                 "${elapsedTime / 60} min, ${route.size} route points",
         )
