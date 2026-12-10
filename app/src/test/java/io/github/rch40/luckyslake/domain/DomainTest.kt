@@ -84,3 +84,22 @@ class LeaderboardTest {
         assertEquals(7, allTime.first().crossings)
     }
 }
+
+class SessionDistanceTest {
+    @Test fun ignoresLongBackgroundRecordsFromGarmin() {
+        // Real Dec 6 data: a 10 min swim at 07:40:24, with Garmin's swim record (632 m),
+        // a 3.75 h background record (71,942 m), and a record just after the swim (877 m).
+        val start = 0L
+        val end = 600_000L
+        val samples = listOf(
+            DistanceSample(0, 658_000, 632.0),
+            DistanceSample(0, 13_499_000, 71_942.0),
+            DistanceSample(657_000, 976_000, 877.0),
+        )
+        assertEquals(632.0, SessionDistance.fromSamples(start, end, samples)!!, 0.001)
+    }
+
+    @Test fun nullWhenNothingFitsSoCallerFallsBack() {
+        assertNull(SessionDistance.fromSamples(0, 600_000, listOf(DistanceSample(0, 13_499_000, 71_942.0))))
+    }
+}

@@ -10,7 +10,9 @@ import androidx.health.connect.client.records.ExerciseSessionRecord
 import androidx.health.connect.client.request.AggregateRequest
 import androidx.health.connect.client.request.ReadRecordsRequest
 import androidx.health.connect.client.time.TimeRangeFilter
+import io.github.rch40.luckyslake.domain.DistanceSample
 import io.github.rch40.luckyslake.domain.LakeCane
+import io.github.rch40.luckyslake.domain.SessionDistance
 import io.github.rch40.luckyslake.domain.Swim
 import io.github.rch40.luckyslake.domain.SwimSource
 import java.time.Instant
@@ -85,10 +87,18 @@ class HealthConnectImporter(private val context: Context) {
             locationConfirmed = false
         }
 
-        // Only count distance written by the same app as the swim (e.g. Garmin Connect).
-        // Without this filter, distance from other apps over the same time (the phone's
-        // step tracker, a second fitness app) gets added on top and inflates the swim.
-        val distance = client.aggregate(
+        // Only count distance written by the same app as the swim (e.g. Garmin Connect),
+        // and only records inside the swim's time window. See SessionDistance for why.
+        val samples = client.readRecords(
+            ReadRecordsRequest(
+                recordType = DistanceRecord::class,
+                timeRangeFilter = TimeRangeFilter.between(session.startTime, session.endTime),
+                dataOriginFilter = setOf(session.metadata.dataOrigin),
+            ),
+        ).records.map { DistanceSample(it.startTime.toEpochMilli(), it.endTime.toEpochMilli(), it.distance.inMeters) }
+        val distance = SessionDistance.fromSamples(
+            session.startTime.toEpochMilli(), session.endTime.toEpochMilli(), samples,
+        ) ?: client.aggregate(
             AggregateRequest(
                 metrics = setOf(DistanceRecord.DISTANCE_TOTAL),
                 timeRangeFilter = TimeRangeFilter.between(session.startTime, session.endTime),
@@ -125,7 +135,7 @@ class HealthConnectImporter(private val context: Context) {
         return buildString {
             appendLine("Session from $origin, $minutes min, ${session.segments.size} segments, ${session.laps.size} laps")
             if (lapMeters.isNotEmpty()) appendLine("Laps total: ${lapMeters.sum().toInt()} m")
-            appendLine("Aggregated (same app): ${aggregated.toInt()} m")
+            appendLine("Swim distance used: ${aggregated.toInt()} m")
             appendLine("Distance records in window: ${records.size}")
             records.groupBy { it.metadata.dataOrigin.packageName }.forEach { (pkg, recs) ->
                 appendLine("  $pkg: ${recs.size} records, sum ${recs.sumOf { it.distance.inMeters }.toInt()} m")
