@@ -6,7 +6,12 @@ plugins {
 
 android {
     namespace = "io.github.rch40.luckyslake"
-    compileSdk = 36
+    // Compose BOM 2026.12 needs Android 17 QPR1 APIs (37.1) to compile against.
+    compileSdk {
+        version = release(37) {
+            minorApiLevel = 1
+        }
+    }
 
     defaultConfig {
         applicationId = "io.github.rch40.luckyslake"
