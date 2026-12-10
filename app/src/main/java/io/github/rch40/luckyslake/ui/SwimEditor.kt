@@ -10,6 +10,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
+import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExposedDropdownMenuAnchorType
@@ -110,7 +111,7 @@ fun SwimEditor(
                         trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(strokeMenu) },
                         modifier = Modifier.fillMaxWidth().menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable),
                     )
-                    ExposedDropdownMenu(expanded = strokeMenu, onDismissRequest = { strokeMenu = false }) {
+                    DropdownMenu(expanded = strokeMenu, onDismissRequest = { strokeMenu = false }) {
                         Stroke.entries.forEach { s ->
                             DropdownMenuItem(text = { Text(s.label) }, onClick = { stroke = s; strokeMenu = false })
                         }
