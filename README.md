@@ -8,7 +8,7 @@ An unofficial native Android app for swimmers at [Lucky's Lake Swim](https://luc
 
 - **Automatic import from your watch** through [Health Connect](https://developer.android.com/health-and-fitness/guides/health-connect). Garmin Connect, Samsung Health, Fitbit and other apps can sync workouts there. Only open water swims are imported, and the app refreshes on every launch.
 - **Lake Cane geofence:** swims whose GPS route is mostly within 800 m of the lake's centre are kept, and swims elsewhere are skipped. Swims with no route are kept but flagged so you can confirm them.
-- **Crossing count:** the lake is about 1 km long and only full crossings count, so 1,500 m is 1 crossing. You can override the count when GPS is off.
+- **Crossing count:** the lake is about 1 km long and only full crossings count, with 150 m of slack for GPS reading short. So 1,500 m is 1 crossing and 1,850 m is 2. You can override the count.
 - **Manual logging and editing** with stroke, notes and weather. Deleted imports stay deleted after a refresh.
 - **Conditions:** air temperature, estimated water temperature, wind, UV and a swim rating from [Open-Meteo](https://open-meteo.com).
 - **Leaderboard** for today, this month and all time.

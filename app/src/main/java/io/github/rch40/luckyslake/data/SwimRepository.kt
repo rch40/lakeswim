@@ -54,16 +54,28 @@ class SwimRepository(context: Context) {
     }
 
     /**
-     * Adds imported swims that aren't already known by externalId.
+     * Adds imported swims that aren't already known by externalId, and refreshes the
+     * distance and times of known imports so fixes to the importer apply to old swims.
      * Swims the user edited or deleted are left alone. Returns how many were added.
      */
     suspend fun mergeImported(imported: List<Swim>): Int {
         var added = 0
         update { list ->
+            val byExternalId = imported.filter { it.externalId != null }.associateBy { it.externalId }
+            val refreshed = list.map { s ->
+                val update = s.externalId?.let(byExternalId::get)
+                if (update == null || s.edited || s.deleted) s
+                else s.copy(
+                    startMillis = update.startMillis,
+                    endMillis = update.endMillis,
+                    distanceMeters = update.distanceMeters,
+                    locationConfirmed = s.locationConfirmed || update.locationConfirmed,
+                )
+            }
             val known = list.mapNotNull { it.externalId }.toSet()
-            val fresh = imported.filter { it.externalId != null && it.externalId !in known }
+            val fresh = byExternalId.values.filter { it.externalId !in known }
             added = fresh.size
-            list + fresh
+            refreshed + fresh
         }
         return added
     }

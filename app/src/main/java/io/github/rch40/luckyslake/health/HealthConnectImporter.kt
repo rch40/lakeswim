@@ -85,10 +85,14 @@ class HealthConnectImporter(private val context: Context) {
             locationConfirmed = false
         }
 
+        // Only count distance written by the same app as the swim (e.g. Garmin Connect).
+        // Without this filter, distance from other apps over the same time (the phone's
+        // step tracker, a second fitness app) gets added on top and inflates the swim.
         val distance = client.aggregate(
             AggregateRequest(
                 metrics = setOf(DistanceRecord.DISTANCE_TOTAL),
                 timeRangeFilter = TimeRangeFilter.between(session.startTime, session.endTime),
+                dataOriginFilter = setOf(session.metadata.dataOrigin),
             ),
         )[DistanceRecord.DISTANCE_TOTAL]?.inMeters ?: 0.0
 

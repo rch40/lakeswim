@@ -8,13 +8,16 @@ import org.junit.Test
 import java.time.LocalDate
 
 class CrossingsTest {
-    @Test fun onlyFullKilometresCount() {
+    @Test fun fullKilometresCountWithGpsTolerance() {
         assertEquals(0, Crossings.fromDistance(0.0))
-        assertEquals(0, Crossings.fromDistance(999.0))
+        assertEquals(0, Crossings.fromDistance(800.0))
+        assertEquals(1, Crossings.fromDistance(850.0))
         assertEquals(1, Crossings.fromDistance(1000.0))
         assertEquals(1, Crossings.fromDistance(1500.0))
+        assertEquals(1, Crossings.fromDistance(1849.0))
+        assertEquals(2, Crossings.fromDistance(1850.0))
+        assertEquals(2, Crossings.fromDistance(1900.0))
         assertEquals(2, Crossings.fromDistance(2100.0))
-        assertEquals(1, Crossings.fromDistance(999.995)) // float noise from a 1 km swim
     }
 
     @Test fun overrideWins() {
