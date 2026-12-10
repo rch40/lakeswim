@@ -113,6 +113,16 @@ fun SwimEditor(
                 }
                 OutlinedTextField(value = weather, onValueChange = { weather = it }, label = { Text("Weather") }, modifier = Modifier.fillMaxWidth())
                 OutlinedTextField(value = notes, onValueChange = { notes = it }, label = { Text("Notes") }, modifier = Modifier.fillMaxWidth(), minLines = 2)
+                if (existing != null && existing.diagnostics.isNotBlank()) {
+                    Text("Import details", style = androidx.compose.material3.MaterialTheme.typography.labelLarge)
+                    androidx.compose.foundation.text.selection.SelectionContainer {
+                        Text(
+                            existing.diagnostics,
+                            style = androidx.compose.material3.MaterialTheme.typography.bodySmall,
+                            fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
+                        )
+                    }
+                }
                 if (existing != null) {
                     TextButton(onClick = { onDelete(existing.id) }) { Text("Delete swim") }
                 }

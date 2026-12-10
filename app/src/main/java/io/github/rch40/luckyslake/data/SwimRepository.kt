@@ -70,6 +70,7 @@ class SwimRepository(context: Context) {
                     endMillis = update.endMillis,
                     distanceMeters = update.distanceMeters,
                     locationConfirmed = s.locationConfirmed || update.locationConfirmed,
+                    diagnostics = update.diagnostics,
                 )
             }
             val known = list.mapNotNull { it.externalId }.toSet()

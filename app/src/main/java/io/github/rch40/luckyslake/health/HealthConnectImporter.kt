@@ -96,6 +96,8 @@ class HealthConnectImporter(private val context: Context) {
             ),
         )[DistanceRecord.DISTANCE_TOTAL]?.inMeters ?: 0.0
 
+        val diagnostics = runCatching { describe(session, distance) }.getOrElse { "Diagnostics failed: ${it.message}" }
+
         return Swim(
             id = "hc-${session.metadata.id}",
             source = SwimSource.HEALTH_CONNECT,
@@ -105,6 +107,34 @@ class HealthConnectImporter(private val context: Context) {
             distanceMeters = distance,
             notes = session.notes.orEmpty(),
             locationConfirmed = locationConfirmed,
+            diagnostics = diagnostics,
         )
+    }
+
+    /** A readable summary of every distance record Health Connect holds for the swim's time window. */
+    private suspend fun describe(session: ExerciseSessionRecord, aggregated: Double): String {
+        val records = client.readRecords(
+            ReadRecordsRequest(
+                recordType = DistanceRecord::class,
+                timeRangeFilter = TimeRangeFilter.between(session.startTime, session.endTime),
+            ),
+        ).records
+        val origin = session.metadata.dataOrigin.packageName
+        val minutes = java.time.Duration.between(session.startTime, session.endTime).toMinutes()
+        val lapMeters = session.laps.mapNotNull { it.length?.inMeters }
+        return buildString {
+            appendLine("Session from $origin, $minutes min, ${session.segments.size} segments, ${session.laps.size} laps")
+            if (lapMeters.isNotEmpty()) appendLine("Laps total: ${lapMeters.sum().toInt()} m")
+            appendLine("Aggregated (same app): ${aggregated.toInt()} m")
+            appendLine("Distance records in window: ${records.size}")
+            records.groupBy { it.metadata.dataOrigin.packageName }.forEach { (pkg, recs) ->
+                appendLine("  $pkg: ${recs.size} records, sum ${recs.sumOf { it.distance.inMeters }.toInt()} m")
+            }
+            records.take(8).forEach { r ->
+                val secs = java.time.Duration.between(r.startTime, r.endTime).seconds
+                appendLine("  ${r.startTime.atZone(io.github.rch40.luckyslake.domain.LAKE_ZONE).toLocalTime()} +${secs}s: ${r.distance.inMeters.toInt()} m")
+            }
+            if (records.size > 8) appendLine("  …${records.size - 8} more")
+        }.trim()
     }
 }

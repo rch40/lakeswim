@@ -40,6 +40,8 @@ data class Swim(
     val deleted: Boolean = false,
     /** False when the source had no GPS route, so we couldn't confirm it was at Lake Cane. */
     val locationConfirmed: Boolean = true,
+    /** What the source sent, shown in the editor to help debug imports. */
+    val diagnostics: String = "",
 ) {
     val crossings: Int get() = crossingsOverride ?: Crossings.fromDistance(distanceMeters)
     val durationMillis: Long get() = (endMillis - startMillis).coerceAtLeast(0)
