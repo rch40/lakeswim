@@ -62,26 +62,66 @@ class WaterTempTest {
 
 class LeaderboardTest {
     private val today = LocalDate.of(2026, 12, 10)
-    private fun swimOn(date: LocalDate, meters: Double) = Swim(
-        id = "$date-$meters", source = SwimSource.MANUAL,
+    private fun swimOn(date: LocalDate, crossings: Int, minutes: Long = 20L * crossings) = Swim(
+        id = "$date-$crossings", source = SwimSource.MANUAL,
         startMillis = date.atTime(7, 0).atZone(LAKE_ZONE).toInstant().toEpochMilli(),
-        endMillis = date.atTime(7, 30).atZone(LAKE_ZONE).toInstant().toEpochMilli(),
-        distanceMeters = meters,
+        endMillis = date.atTime(7, 0).plusMinutes(minutes).atZone(LAKE_ZONE).toInstant().toEpochMilli(),
+        distanceMeters = crossings * 1000.0,
     )
 
-    @Test fun ranksWithTiesAndPeriods() {
-        val swimmers = listOf(
-            SwimmerSwims("Ann", false, listOf(swimOn(today, 2000.0), swimOn(today.minusMonths(2), 5000.0))),
-            SwimmerSwims("Bo", false, listOf(swimOn(today, 2000.0))),
-            SwimmerSwims("You", true, emptyList()),
-        )
-        val todayRows = Leaderboard.rows(swimmers, LeaderboardPeriod.TODAY, today)
-        assertEquals(listOf(1, 1, 3), todayRows.map { it.rank })
-        assertEquals("You", todayRows.last().name) // You always appear, even with zero
+    private val swimmers = listOf(
+        SwimmerSwims("Ann", false, listOf(swimOn(today, 2), swimOn(today.minusMonths(2), 5)), previousCrossings = 10),
+        SwimmerSwims("Bo", false, listOf(swimOn(today, 2, minutes = 60))),
+        SwimmerSwims("You", true, emptyList()),
+    )
 
-        val allTime = Leaderboard.rows(swimmers, LeaderboardPeriod.ALL_TIME, today)
-        assertEquals("Ann", allTime.first().name)
-        assertEquals(7, allTime.first().crossings)
+    @Test fun overallCrossingsIncludesPreviousAndSkipsZero() {
+        val rows = Leaderboard.overall(swimmers, LeaderboardMetric.CROSSINGS)
+        assertEquals(listOf("Ann" to 17L, "Bo" to 2L), rows.map { it.name to it.value })
+    }
+
+    @Test fun overallTimeRanksByTimeInWater() {
+        val rows = Leaderboard.overall(swimmers, LeaderboardMetric.TIME)
+        assertEquals("Ann", rows.first().name) // 40 + 100 min beats 60 min
+        assertEquals(3600L, rows.last().value)
+    }
+
+    @Test fun dailyGroupsByDayWithTiesAndEmptyDays() {
+        val days = Leaderboard.daily(swimmers, LeaderboardMetric.CROSSINGS, today, days = 3)
+        assertEquals(today, days.first().date)
+        assertEquals(listOf(1, 1), days.first().rows.map { it.rank })
+        assertTrue(days[1].rows.isEmpty())
+    }
+}
+
+class StatsTest {
+    @Test fun activeFor() {
+        val today = LocalDate.of(2026, 12, 10)
+        assertEquals("1 YRS 4 MO", Stats.activeFor(LocalDate.of(2025, 8, 1), today))
+        assertEquals("3 MO", Stats.activeFor(LocalDate.of(2026, 9, 1), today))
+        assertEquals("5 DAYS", Stats.activeFor(LocalDate.of(2026, 12, 5), today))
+        assertEquals("–", Stats.activeFor(null, today))
+    }
+
+    @Test fun totalAddsPreviousCrossings() {
+        val swim = Swim("a", SwimSource.MANUAL, startMillis = 0, endMillis = 0, distanceMeters = 2000.0)
+        assertEquals(12, Stats.totalCrossings(Profile(previousCrossings = 10), listOf(swim, swim.copy(id = "b", deleted = true))))
+    }
+
+    @Test fun weatherFromCode() {
+        assertEquals(Weather.SUNNY, Weather.fromCode(0))
+        assertEquals(Weather.PARTLY_CLOUDY, Weather.fromCode(3))
+        assertEquals(Weather.RAIN, Weather.fromCode(63))
+        assertEquals(Weather.STORM, Weather.fromCode(95))
+    }
+
+    @Test fun oldSavedSwimsStillLoad() {
+        val json = kotlinx.serialization.json.Json { ignoreUnknownKeys = true; coerceInputValues = true }
+        val old = """[{"id":"a","source":"MANUAL","startMillis":0,"endMillis":0,"distanceMeters":1000.0,"stroke":"FREESTYLE"},
+            {"id":"b","source":"MANUAL","startMillis":0,"endMillis":0,"distanceMeters":1000.0,"stroke":"MIXED"}]"""
+        val swims = json.decodeFromString(kotlinx.serialization.builtins.ListSerializer(Swim.serializer()), old)
+        assertEquals(Stroke.FREE, swims[0].stroke)
+        assertNull(swims[1].stroke)
     }
 }
 

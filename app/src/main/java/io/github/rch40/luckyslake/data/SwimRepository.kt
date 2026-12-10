@@ -22,7 +22,8 @@ import java.io.File
  */
 class SwimRepository(context: Context) {
     private val file = File(context.filesDir, "swims.json")
-    private val json = Json { ignoreUnknownKeys = true; prettyPrint = false }
+    // coerceInputValues turns values older versions wrote (like the "MIXED" stroke) into null.
+    private val json = Json { ignoreUnknownKeys = true; coerceInputValues = true }
     private val serializer = ListSerializer(Swim.serializer())
     private val mutex = Mutex()
 

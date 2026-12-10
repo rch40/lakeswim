@@ -6,38 +6,63 @@ import java.time.ZoneId
 
 val LAKE_ZONE: ZoneId = ZoneId.of("America/New_York")
 
-enum class LeaderboardPeriod(val label: String) { TODAY("Today"), MONTH("This month"), ALL_TIME("All time") }
+/** Overall or by day, as on luckysapp.com. */
+enum class LeaderboardScope(val label: String) { OVERALL("Overall"), DAILY("Daily") }
 
-data class SwimmerSwims(val name: String, val isYou: Boolean, val swims: List<Swim>)
+/** Ranked by crossings or by time in the water. */
+enum class LeaderboardMetric(val label: String) { CROSSINGS("Crossings"), TIME("Time") }
 
-data class LeaderboardRow(val rank: Int, val name: String, val isYou: Boolean, val crossings: Int, val swims: Int)
+data class SwimmerSwims(
+    val name: String,
+    val isYou: Boolean,
+    val swims: List<Swim>,
+    val previousCrossings: Int = 0,
+)
+
+/** [value] is crossings, or seconds in the water for [LeaderboardMetric.TIME]. */
+data class LeaderboardRow(val rank: Int, val name: String, val isYou: Boolean, val value: Long)
+
+data class DailyBoard(val date: LocalDate, val rows: List<LeaderboardRow>)
 
 object Leaderboard {
-    fun rows(swimmers: List<SwimmerSwims>, period: LeaderboardPeriod, today: LocalDate): List<LeaderboardRow> {
-        val totals = swimmers.map { s ->
-            val inPeriod = s.swims.filter { !it.deleted && inPeriod(it, period, today) }
-            Triple(s, inPeriod.sumOf { it.crossings }, inPeriod.size)
-        }.filter { it.second > 0 || it.first.isYou }
-            .sortedWith(compareByDescending<Triple<SwimmerSwims, Int, Int>> { it.second }.thenBy { it.first.name })
-
-        // Standard competition ranking: ties share a rank.
-        var rank = 0
-        var lastCrossings = -1
-        return totals.mapIndexed { index, (swimmer, crossings, count) ->
-            if (crossings != lastCrossings) {
-                rank = index + 1
-                lastCrossings = crossings
+    fun overall(swimmers: List<SwimmerSwims>, metric: LeaderboardMetric): List<LeaderboardRow> =
+        rank(swimmers.map { s ->
+            val swims = s.swims.filter { !it.deleted }
+            val value = when (metric) {
+                LeaderboardMetric.CROSSINGS -> (s.previousCrossings + swims.sumOf { it.crossings }).toLong()
+                LeaderboardMetric.TIME -> swims.sumOf { it.durationMillis } / 1000
             }
-            LeaderboardRow(rank, swimmer.name, swimmer.isYou, crossings, count)
-        }
-    }
+            Triple(s.name, s.isYou, value)
+        })
 
-    private fun inPeriod(swim: Swim, period: LeaderboardPeriod, today: LocalDate): Boolean {
-        val day = Instant.ofEpochMilli(swim.startMillis).atZone(LAKE_ZONE).toLocalDate()
-        return when (period) {
-            LeaderboardPeriod.TODAY -> day == today
-            LeaderboardPeriod.MONTH -> day.year == today.year && day.month == today.month
-            LeaderboardPeriod.ALL_TIME -> true
+    /** One board per day, newest first, for the [days] days up to [today]. Empty days are kept ("no data"). */
+    fun daily(swimmers: List<SwimmerSwims>, metric: LeaderboardMetric, today: LocalDate, days: Int = 14): List<DailyBoard> =
+        (0 until days).map { offset ->
+            val date = today.minusDays(offset.toLong())
+            DailyBoard(date, rank(swimmers.map { s ->
+                val swims = s.swims.filter { !it.deleted && it.localDate() == date }
+                val value = when (metric) {
+                    LeaderboardMetric.CROSSINGS -> swims.sumOf { it.crossings }.toLong()
+                    LeaderboardMetric.TIME -> swims.sumOf { it.durationMillis } / 1000
+                }
+                Triple(s.name, s.isYou, value)
+            }))
+        }
+
+    /** Drops zero rows, sorts high to low, and gives ties the same rank. */
+    private fun rank(entries: List<Triple<String, Boolean, Long>>): List<LeaderboardRow> {
+        val sorted = entries.filter { it.third > 0 }
+            .sortedWith(compareByDescending<Triple<String, Boolean, Long>> { it.third }.thenBy { it.first })
+        var rank = 0
+        var last = -1L
+        return sorted.mapIndexed { index, (name, isYou, value) ->
+            if (value != last) {
+                rank = index + 1
+                last = value
+            }
+            LeaderboardRow(rank, name, isYou, value)
         }
     }
 }
+
+fun Swim.localDate(): LocalDate = Instant.ofEpochMilli(startMillis).atZone(LAKE_ZONE).toLocalDate()

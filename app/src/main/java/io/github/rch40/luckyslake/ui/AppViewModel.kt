@@ -3,10 +3,12 @@ package io.github.rch40.luckyslake.ui
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import io.github.rch40.luckyslake.data.ProfileRepository
 import io.github.rch40.luckyslake.data.SampleSwimmers
 import io.github.rch40.luckyslake.data.SwimRepository
 import io.github.rch40.luckyslake.domain.Conditions
 import io.github.rch40.luckyslake.domain.LAKE_ZONE
+import io.github.rch40.luckyslake.domain.Profile
 import io.github.rch40.luckyslake.domain.Swim
 import io.github.rch40.luckyslake.domain.SwimmerSwims
 import android.net.Uri
@@ -30,6 +32,13 @@ sealed interface ConditionsState {
 
 class AppViewModel(app: Application) : AndroidViewModel(app) {
     private val repository = SwimRepository(app)
+    private val profiles = ProfileRepository(app)
+    val profile: StateFlow<Profile> = profiles.profile
+
+    fun saveProfile(profile: Profile) {
+        profiles.save(profile)
+        _message.value = "Settings saved"
+    }
     private val weather = WeatherClient()
     val healthConnect = HealthConnectImporter(app)
     val strava = StravaClient(app)
@@ -132,7 +141,6 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     fun messageShown() { _message.value = null }
 
-    /** Current weather as a one-line note to attach to a new manual swim. */
-    fun currentWeatherSummary(): String =
-        (conditions.value as? ConditionsState.Loaded)?.conditions?.summary.orEmpty()
+    /** Current conditions, if loaded, to pre-fill a new log. */
+    fun currentConditions(): Conditions? = (conditions.value as? ConditionsState.Loaded)?.conditions
 }

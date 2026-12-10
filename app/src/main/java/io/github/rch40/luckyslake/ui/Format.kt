@@ -24,3 +24,17 @@ fun formatPace(durationMillis: Long, meters: Double): String {
     val secPer100 = (durationMillis / 1000.0) / (meters / 100.0)
     return String.format(Locale.US, "%d:%02d /100m", (secPer100 / 60).toInt(), (secPer100 % 60).toInt())
 }
+
+/** Minutes and seconds, like the site's "37:00". */
+fun formatClock(totalSeconds: Long): String =
+    if (totalSeconds <= 0) "–" else String.format(Locale.US, "%d:%02d", totalSeconds / 60, totalSeconds % 60)
+
+/** Longer totals for the time leaderboard, e.g. "41h 05m". */
+fun formatHours(totalSeconds: Long): String =
+    String.format(Locale.US, "%dh %02dm", totalSeconds / 3600, (totalSeconds % 3600) / 60)
+
+private val shortDate = DateTimeFormatter.ofPattern("MMM d, yyyy", Locale.US)
+private val dayHeader = DateTimeFormatter.ofPattern("EEE, MMM d, yyyy", Locale.US)
+
+fun formatDate(date: java.time.LocalDate): String = shortDate.format(date).uppercase(Locale.US)
+fun formatDayHeader(date: java.time.LocalDate): String = dayHeader.format(date).uppercase(Locale.US)

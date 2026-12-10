@@ -1,26 +1,48 @@
 package io.github.rch40.luckyslake.domain
 
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 /** Where a swim came from. */
 @Serializable
 enum class SwimSource { MANUAL, HEALTH_CONNECT, STRAVA }
 
+/** Strokes offered by luckysapp.com. SerialNames keep swims saved by earlier versions readable. */
 @Serializable
 enum class Stroke(val label: String) {
-    FREESTYLE("Freestyle"),
-    BREASTSTROKE("Breaststroke"),
-    BACKSTROKE("Backstroke"),
+    @SerialName("BACKSTROKE") BACK("Back"),
+    @SerialName("BREASTSTROKE") BREAST("Breast"),
     BUTTERFLY("Butterfly"),
-    MIXED("Mixed"),
+    @SerialName("FREESTYLE") FREE("Free"),
+    SIDE("Side"),
+}
+
+/** The four weather icons on luckysapp.com. */
+@Serializable
+enum class Weather(val label: String) {
+    SUNNY("Sunny"), PARTLY_CLOUDY("Partly cloudy"), RAIN("Rain"), STORM("Storm");
+
+    companion object
+}
+
+/** How the swimmer felt: the three faces on luckysapp.com. */
+@Serializable
+enum class Health(val label: String) { GOOD("Good"), OK("OK"), BAD("Not great") }
+
+/** Water clarity grades used by Lucky's. */
+@Serializable
+enum class WaterQuality(val label: String) {
+    A("(A) over 13 ft"),
+    B("(B) 8 to 13 ft"),
+    C("(C) 3 to 8 ft"),
+    D("(D) under 3 ft"),
 }
 
 /**
- * One swim at Lake Cane.
+ * One swim at Lake Cane, with the same fields as a luckysapp.com log.
  *
- * Times are epoch milliseconds so the model stays plain Kotlin and easy to serialize.
- * [crossingsOverride] lets the swimmer correct the count when GPS or distance data is wrong,
- * the same way the iOS app allows.
+ * Times are epoch milliseconds. [crossingsOverride] lets the swimmer correct the count
+ * when GPS or distance data is wrong. Optional fields are null when not recorded.
  */
 @Serializable
 data class Swim(
@@ -31,8 +53,13 @@ data class Swim(
     val startMillis: Long,
     val endMillis: Long,
     val distanceMeters: Double,
-    val stroke: Stroke = Stroke.FREESTYLE,
+    val stroke: Stroke? = null,
+    val weather: Weather? = null,
+    val waterTempF: Int? = null,
+    val health: Health? = null,
+    val waterQuality: WaterQuality? = null,
     val notes: String = "",
+    /** Automatic conditions text captured when the swim was logged. */
     val weatherSummary: String = "",
     val crossingsOverride: Int? = null,
     val edited: Boolean = false,
@@ -45,4 +72,12 @@ data class Swim(
 ) {
     val crossings: Int get() = crossingsOverride ?: Crossings.fromDistance(distanceMeters)
     val durationMillis: Long get() = (endMillis - startMillis).coerceAtLeast(0)
+}
+
+/** Maps an Open-Meteo weather code to the closest of the site's four weather icons. */
+fun Weather.Companion.fromCode(code: Int): Weather = when {
+    WeatherCodes.isThunder(code) -> Weather.STORM
+    code in 51..67 || code in 80..82 -> Weather.RAIN
+    code <= 1 -> Weather.SUNNY
+    else -> Weather.PARTLY_CLOUDY
 }

@@ -6,14 +6,15 @@ An unofficial native Android app for swimmers at [Lucky's Lake Swim](https://luc
 
 ## Features
 
-- **Automatic import from your watch** through [Health Connect](https://developer.android.com/health-and-fitness/guides/health-connect). Garmin Connect, Samsung Health, Fitbit and other apps can sync workouts there. Only open water swims are imported, and the app refreshes on every launch.
-- **Strava import:** sign in with Strava and swims sync on every launch. Strava's GPS confirms which swims were at Lake Cane. If the same swim arrives from both Garmin and Strava, it is kept once.
-- **Lake Cane geofence:** swims whose GPS route is mostly within 800 m of the lake's centre are kept, and swims elsewhere are skipped. Swims with no route are kept but flagged so you can confirm them.
-- **Crossing count:** the lake is about 1 km long and only full crossings count, with 150 m of slack for GPS reading short. So 1,500 m is 1 crossing and 1,850 m is 2. You can override the count.
-- **Manual logging and editing** with stroke, notes and weather. Deleted imports stay deleted after a refresh.
+The app mirrors the screens and log fields of [luckysapp.com](https://luckysapp.com), with automatic import on top.
+
+- **Dashboard:** your Laps of Honor badge, total crossings (including crossings from before the app), number of logs, how long you've been active, live Lake Cane conditions, and your latest swim.
+- **Log a swim** with the site's fields: date, crossings, stroke, time, weather, water temperature, how you felt, water clarity (A to D) and notes. Weather and water temperature are pre-filled from current conditions.
+- **History:** My logs and All logs.
+- **Leaderboard:** Overall or Daily, by crossings or by time in the water, with a leaderboard opt-out.
+- **Automatic import from your watch** through [Health Connect](https://developer.android.com/health-and-fitness/guides/health-connect) (Garmin, Samsung, Fitbit and others) and **Strava**. Only open water swims at Lake Cane are kept, and a swim that arrives from both is kept once.
+- **Crossing count:** the lake is about 1 km long and only full crossings count, with 150 m of slack for GPS reading short. So 1,500 m is 1 crossing and 1,850 m is 2. You can correct the count on any swim.
 - **Conditions:** air temperature, estimated water temperature, wind, UV and a swim rating from [Open-Meteo](https://open-meteo.com).
-- **Leaderboard** for today, this month and all time.
-- **Laps of Honor badges**, from Wall of Famer (1 lap) to Lucky's Golden Fish (2,000+).
 
 ## Build and run
 
